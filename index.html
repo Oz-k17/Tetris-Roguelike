@@ -1137,7 +1137,7 @@ body.wide .calc{display:none}
 <script>
 (()=>{
 // bump on every release: shown at the bottom-left of the title screen
-const VERSION='87',UPDATED='2026-12-25 00:16';
+const VERSION='88',UPDATED='2026-12-25 00:18';
 const W=10,H=20,ASIDE=72,STAGE_MS=80000,PS=3,MAXP=4,FINAL=8;
 let matePS=3,nextSlot=46,mateGrid=false;
 const COL={I:'#7fe3e0',O:'#ffc766',T:'#b58cf0',S:'#6ed79a',Z:'#ff6a5f',J:'#5a95ee',L:'#f0893a',G:'#4a6670',B:'#ff6a3d',D:'#d8c49a',C:'#e8fbff'};
@@ -4268,7 +4268,7 @@ function layerAt(k,d,y,flipUp){
 function sparks(x,y,n,col){if(RM)return;for(let i=0;i<n;i++){const a=Math.random()*6.28,v=20+Math.random()*60;SC.sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-30,t:0,l:.35+Math.random()*.35,c:col})}}
 function drawHero(k,x,st){
   const c=sprCanvas('h_'+k,st.mode||'');if(!c)return;
-  const y=SC.gy-222+glAt(x+7-SC.ax+350);
+  const y=st.flat?SC.gy:SC.gy-222+glAt(x+7-SC.ax+350);
   sctx.save();
   if(st.down){sctx.translate(Math.round(x+8),y-4);sctx.rotate(-Math.PI/2);sctx.globalAlpha=.75;sctx.drawImage(c,-6,-8)}
   else sctx.drawImage(c,Math.round(x+(st.dx||0)),Math.round(y-15-(st.dy||0)));
@@ -4284,15 +4284,17 @@ function drawScene(now,rdt){
   sctx.setTransform(1,0,0,1,0,0);sctx.imageSmoothingEnabled=false;sctx.globalAlpha=1;
   sctx.fillStyle=floorCol(d);sctx.fillRect(0,0,SC.w,SC.h);
   if(!title&&S.trauma>0&&WIDE&&!calm){const k=S.trauma*S.trauma*3;sctx.translate(Math.round(Math.sin(t/17)*k),Math.round(Math.cos(t/23)*k))}
-  layerAt('bg_wall',d,off,true);
+  // the title keeps a plain, flat backdrop so the boss and the menu stand out
+  if(title){sctx.fillStyle='#0c2632';sctx.fillRect(0,0,SC.w,SC.h);sctx.fillStyle='#07161f';sctx.fillRect(0,SC.gy,SC.w,SC.h)}
+  else layerAt('bg_wall',d,off,true);
   if(SC.mode==='tall'){layerAt('bg_ice',d,0);layerAt('bg_ground',d,off+216);sctx.fillStyle='rgba(5,13,20,.5)';sctx.fillRect(0,0,SC.w,SC.h);return}
   // lantern light on the wall
   const warm=layerCanvas('bg_warm',0),fl=RM?1:.86+.14*Math.sin(t/140)*Math.sin(t/57);
-  if(warm){sctx.globalAlpha=fl;sctx.drawImage(warm,SC.ax-350+236,off+163);sctx.globalAlpha=1}
+  if(warm&&!title){sctx.globalAlpha=fl;sctx.drawImage(warm,SC.ax-350+236,off+163);sctx.globalAlpha=1}
   const b=title?null:S.boss,foot=SC.gy+3;
   const put=(c,cx,by,a)=>{sctx.globalAlpha=a==null?1:a;sctx.drawImage(c,Math.round(cx-c.width/2),Math.round(by-c.height));sctx.globalAlpha=1};
   const bob=calm?0:Math.round(Math.sin(t/620)*1.4);
-  if(title){const c=sprCanvas('b_'+BOSS_SPR[SC.titleBoss]);if(c)put(c,SC.ax,foot+bob)}
+  if(title){const c=sprCanvas('b_'+BOSS_SPR[SC.titleBoss]);if(c)put(c,SC.ax,SC.gy+1+bob)}
   else{
     // the floor's boss waits in the dark behind its minions and steps closer as the clock runs down
     if(!S.practice&&(!b||b.mob)&&S.phase==='play'){
@@ -4318,7 +4320,8 @@ function drawScene(now,rdt){
       if(P.sinceLunge<200&&P.sinceLunge>130)SC.hurt=t;
     }
   }
-  layerAt('bg_ice',d,0);layerAt('bg_ground',d,off+216);
+  if(title){sctx.fillStyle='#07161f';sctx.fillRect(0,SC.gy,SC.w,SC.h)}
+  else{layerAt('bg_ice',d,0);layerAt('bg_ground',d,off+216)}
   // the party: allies behind, you in front
   const list=[];
   if(title)for(const k of ['buff','heal','tank','atk'])list.push({k});
@@ -4328,17 +4331,17 @@ function drawScene(now,rdt){
   }
   const x0=Math.max(2,SC.left+4+(title?0:Math.max(0,3-list.length)*9)),gap=Math.min(17,Math.max(13,SC.colw*.115));
   // lantern
-  {const lx=Math.round(x0+gap*list.length+1),ly=off+glAt(lx-SC.ax+350);sctx.fillStyle='#2a1410';sctx.fillRect(lx-2,ly-7,6,7);sctx.fillStyle=fl>.9?'#fff2c4':'#ffc766';sctx.fillRect(lx-1,ly-5,4,4)}
+  {const lx=Math.round(x0+gap*list.length+1),ly=title?SC.gy:off+glAt(lx-SC.ax+350);sctx.fillStyle='#2a1410';sctx.fillRect(lx-2,ly-7,6,7);sctx.fillStyle=fl>.9?'#fff2c4':'#ffc766';sctx.fillRect(lx-1,ly-5,4,4)}
   list.forEach((h,i)=>{
     const s=t-(h.at||-1e9),hop=s<240&&!h.down?Math.sin(s/240*Math.PI):0,hurt=h.me&&S&&SC.hurt&&t-SC.hurt<180;
-    drawHero(CLASSES[h.k]?h.k:'atk',x0+i*gap,{down:h.down,dx:hop*9-(hurt?3:0),dy:hop*5+(calm||h.down?0:(Math.sin(t/340+i*1.3)>.35?1:0)),mode:hurt?'r':''});
+    drawHero(CLASSES[h.k]?h.k:'atk',x0+i*gap,{flat:title,down:h.down,dx:hop*9-(hurt?3:0),dy:hop*5+(calm||h.down?0:(Math.sin(t/340+i*1.3)>.35?1:0)),mode:hurt?'r':''});
   });
   // slash
   if(SC.slash&&t-SC.slash<170){const u=(t-SC.slash)/170;sctx.fillStyle='#f1fff8';for(let i=0;i<22;i++){const q=i/21;if(q>u*1.7||q<u*1.7-1)continue;const a=-2.4+q*2.5,r=30,z=Math.round(4*Math.sin(q*Math.PI))+1;sctx.fillRect(Math.round(SC.sx+Math.cos(a)*r),Math.round(SC.sy+12+Math.sin(a)*r),z,z)}}
   const k=Math.min(.05,rdt/1000);
   SC.sparks=SC.sparks.filter(p=>{p.t+=k;if(p.t>p.l)return false;p.vy+=150*k;p.x+=p.vx*k;p.y+=p.vy*k;sctx.fillStyle=p.c;sctx.fillRect(Math.round(p.x),Math.round(p.y),2,2);return true});
   // drifting snow
-  if(!RM){if(!SC.snow.length)for(let i=0;i<46;i++)SC.snow.push([Math.random(),Math.random(),.3+Math.random()*.7]);
+  if(!RM&&!title){if(!SC.snow.length)for(let i=0;i<46;i++)SC.snow.push([Math.random(),Math.random(),.3+Math.random()*.7]);
     sctx.fillStyle='#b9e6dc';for(const f of SC.snow){f[1]+=k*.07*f[2];f[0]-=k*.02*f[2];if(f[1]>1){f[1]=0;f[0]=Math.random()}if(f[0]<0)f[0]=1;sctx.globalAlpha=.25+.5*f[2];const z=f[2]>.8?2:1;sctx.fillRect(Math.round(f[0]*SC.w),Math.round(f[1]*SC.gy),z,z)}sctx.globalAlpha=1}
 }
 // weak row (behind the stack) and the charge readout
